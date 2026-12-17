@@ -3,12 +3,12 @@ import { load } from './store.js';
 import { router } from '../../../server/routes.js';
 
 let ready;
-export async function demoFetch(path, { method = 'GET', body, token } = {}) {
+export async function demoFetch(path, { method = 'GET', body, token, headers: extra = {} } = {}) {
   ready ||= load();
   const [p, qs] = path.split('?');
   const query = Object.fromEntries(new URLSearchParams(qs || ''));
   const headers = {};
-  const req = { method, path: p, baseUrl: '/api', query, body: body ?? {}, params: {}, ip: 'local', headers: token ? { authorization: `Bearer ${token}` } : {} };
+  const req = { method, path: p, baseUrl: '/api', query, body: body ?? {}, params: {}, ip: 'local', headers: { ...(token ? { authorization: `Bearer ${token}` } : {}), ...Object.fromEntries(Object.entries(extra).map(([k, v]) => [k.toLowerCase(), v])) } };
   return new Promise((resolve) => {
     const res = {
       done: false, code: 200,
@@ -19,6 +19,6 @@ export async function demoFetch(path, { method = 'GET', body, token } = {}) {
       finish(text, type) { if (this.done) return; this.done = true; resolve(new Response(text, { status: this.code, headers: { 'Content-Type': type } })); },
     };
     if (p === '/health') return res.json({ ok: true, static: true });
-    router.handle(req, res).then(() => { if (!res.done) res.status(404).json({ error: 'Not found.' }); });
+    router.handle(req, res); // the shim answers 404 itself when nothing matches
   });
 }

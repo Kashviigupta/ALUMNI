@@ -40,6 +40,13 @@ Every push to `main` is built and published by `.github/workflows/pages.yml`. Pa
 - **Modules**: verified directory (cards + 3D galaxy), mentoring and office hours, *Seniors Who Were Like Me*, AI roadmap, Career Pathway Explorer (Sankey), Ask an Alum, Project Showcase (guide -> college -> published workflow, endorsements, pledges), Faculty-Industry Connect, jobs / referrals, events, chapters and circles, messaging, Wall of Impact, 3D global network, admin analytics with NAAC / NBA / NIRF CSV exports.
 - **Privacy and safety**: consent flags, emails hidden by default, phone/email/abuse blocking in messages, report flow, data export and deletion, audit log, rate limits, security headers.
 
+## Insights: blogs and live news
+
+- **Blogs and quick takes** are written by verified alumni only. Students, faculty and admins can read, like, save and comment. Posts go through the same moderation as messages, and the author or an admin can remove one. Topics: fintech, technology, AI, cybersecurity, stock market, startups, careers.
+- **Live news** is fetched on demand and cached for 15 minutes. With no key it uses Hacker News (no key needed, tech-leaning). With a free [GNews](https://gnews.io) key it covers all topics.
+  - Server: set `GNEWS_API_KEY` in the environment before `npm start`. Never commit the key.
+  - GitHub Pages build: each visitor can paste their own free key under Live news, "Add a free news key". It stays in that browser only. Do not bake a key into the Pages build, since anything in a static site is public.
+
 ## How the "AI" works (honestly)
 
 This build ships **no LLM and no ML model**. The assistant, matching and roadmap are transparent, dependency-free logic that follows the concept note's cold-start path:

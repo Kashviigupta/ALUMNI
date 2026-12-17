@@ -11,7 +11,8 @@ const call = async (path, { token, method = 'GET', body } = {}) => {
   const res = await fetch(base + path, { method, headers: { ...(body ? { 'Content-Type': 'application/json' } : {}), ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: body ? JSON.stringify(body) : undefined });
   return { status: res.status, body: await res.json().catch(() => null) };
 };
-const login = async (email) => (await call('/auth/login', { method: 'POST', body: { email, password: 'alumni123' } })).body.token;
+const tokens = new Map(); // cached so the suite stays under the login rate limit
+const login = async (email) => { if (!tokens.has(email)) tokens.set(email, (await call('/auth/login', { method: 'POST', body: { email, password: 'alumni123' } })).body.token); return tokens.get(email); };
 
 test('auth: bad password rejected, good password returns token without leaking hash', async () => {
   assert.equal((await call('/auth/login', { method: 'POST', body: { email: 'student@aurora.edu', password: 'nope' } })).status, 401);
@@ -101,4 +102,35 @@ test('roadmap progress persists and re-plans', async () => {
   const t = await login('student@aurora.edu'); const r0 = (await call('/roadmap', { token: t })).body;
   await call('/roadmap/progress', { token: t, method: 'POST', body: { cluster: r0.cluster, step: 's0', done: true } });
   const r1 = (await call('/roadmap', { token: t })).body; assert.ok(r1.progress > r0.progress); assert.equal(r1.steps[0].done, true);
+});
+
+test('insights: only alumni can publish, everyone can read, react and comment', async () => {
+  const s = await login('student@aurora.edu'); const a = await login('alumni@aurora.edu'); const f = await login('faculty@aurora.edu');
+  const good = { title: 'A useful post title', topic: 'ai', kind: 'take', body: 'A short but real take on something students can learn from this week.', tags: ['#ml', 'Basics'] };
+  assert.equal((await call('/posts', { token: s, method: 'POST', body: good })).status, 403);
+  assert.equal((await call('/posts', { token: f, method: 'POST', body: good })).status, 403);
+  assert.equal((await call('/posts', { token: a, method: 'POST', body: { ...good, topic: 'nope' } })).status, 422);
+  assert.equal((await call('/posts', { token: a, method: 'POST', body: { ...good, link: 'javascript:alert(1)' } })).status, 422);
+  assert.equal((await call('/posts', { token: a, method: 'POST', body: { ...good, kind: 'blog' } })).status, 422); // too short for a blog
+  const made = await call('/posts', { token: a, method: 'POST', body: good });
+  assert.equal(made.status, 201); assert.deepEqual(made.body.tags, ['ml', 'basics']);
+  const id = made.body.id;
+  const like = await call(`/posts/${id}/like`, { token: s, method: 'POST' }); assert.equal(like.body.liked, true);
+  assert.equal((await call(`/posts/${id}/like`, { token: s, method: 'POST' })).body.liked, false);
+  assert.equal((await call(`/posts/${id}/comments`, { token: s, method: 'POST', body: { body: 'call me on 9876543210 now' } })).status, 422);
+  assert.equal((await call(`/posts/${id}/comments`, { token: s, method: 'POST', body: { body: 'Very helpful, thanks!' } })).status, 201);
+  const full = await call(`/posts/${id}`, { token: f }); assert.equal(full.body.commentList.length, 1);
+  assert.equal((await call(`/posts/${id}`, { token: await login('student@meridian.edu') })).status, 404); // other institution
+  assert.equal((await call(`/posts/${id}`, { token: s, method: 'DELETE' })).status, 403);
+  assert.equal((await call(`/posts/${id}`, { token: await login('admin@aurora.edu'), method: 'DELETE' })).status, 200);
+  const list = await call('/posts?topic=fintech', { token: s }); assert.ok(list.body.items.length > 0 && list.body.items.every((p) => p.topic === 'fintech'));
+  const tr = await call('/posts/trending', { token: s }); assert.ok(tr.body.topics.length > 0);
+});
+
+test('news endpoint always answers with a clear shape, even offline', async () => {
+  const t = await login('student@aurora.edu');
+  const r = await call('/news?topic=cyber', { token: t });
+  assert.equal(r.status, 200); assert.ok(Array.isArray(r.body.items)); assert.ok(r.body.source);
+  assert.ok(r.body.items.length > 0 || r.body.note);
+  assert.equal((await call('/news')).status, 401);
 });

@@ -2,6 +2,7 @@ import express from 'express';
 import { db, save } from './store.js';
 import { hashPassword, verifyPassword, signToken, verifyToken } from './auth.js';
 import { CITIES, CLUSTER_LABELS, ROADMAP, BRANCHES } from './seed.js';
+import { blogRoutes } from './blog.js';
 import { similarityScore, rankMentors, answerQuestion, draftMessage, tokenize, jaccard, moderate, badgesFor, roadmapFor } from './ai.js';
 
 export const router = express.Router();
@@ -589,6 +590,8 @@ router.get('/leaderboard', (req, res) => {
   res.json({ departments: Object.values(by).sort((a, b) => b.points - a.points), alumni: [...alumni].sort((a, b) => b.points - a.points).slice(0, 8).map((a) => ({ ...card(a), points: a.points, badges: badgesFor(a) })) });
 });
 router.get('/announcements', (req, res) => res.json(db.announcements.filter(same(req)).sort((a, b) => b.at - a.at).slice(0, 10)));
+
+blogRoutes(router, { role, same, card, byId, audit });
 
 // ================= DASHBOARDS =================
 router.get('/dashboard', (req, res) => {
