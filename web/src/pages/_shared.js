@@ -27,3 +27,24 @@ export function openRequestModal(a, { kind = 'mentor', onDone } = {}) {
 
 export const statusChip = (s) => `<span class="chip ${{ pending: 'warn', accepted: 'good', completed: 'good', declined: 'bad', applied: '', referred: 'brand', interview: 'brand', offer: 'good', rejected: 'bad', open: 'good', closed: '', published: 'good', draft: 'warn', 'guide approved': 'brand', 'college verified': 'brand' }[s] || ''}">${esc(s)}</span>`;
 export { badgeChips, esc, timeAgo, fmtDate, fmtTime };
+
+// LinkedIn / phone / resume block shown on profiles. `viewer` decides whether the resume is visible.
+export function contactBlock(u, viewer) {
+  const canResume = u.resumeName && (viewer.id === u.id || ['alumni', 'faculty', 'admin'].includes(viewer.role));
+  const bits = [
+    u.linkedin ? `<a class="btn sm" href="${esc(u.linkedin)}" target="_blank" rel="noopener noreferrer">LinkedIn profile</a>` : '',
+    u.phone ? `<a class="btn sm" href="tel:${esc(u.phone.replace(/[^\d+]/g, ''))}">Call ${esc(u.phone)}</a>` : '',
+    canResume ? `<button class="btn sm" data-resume="${esc(u.id)}">View resume (PDF)</button>` : '',
+  ].filter(Boolean);
+  return bits.length ? `<div class="row wrap" style="gap:8px;margin-top:14px">${bits.join('')}</div>` : '';
+}
+export function bindResume(root) {
+  $$('[data-resume]', root).forEach((b) => b.addEventListener('click', async () => {
+    try {
+      const r = await api(`/resume/${b.dataset.resume}`); const bin = atob(r.data); const bytes = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      const url = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' })); const w = window.open(url, '_blank', 'noopener');
+      if (!w) { const a = document.createElement('a'); a.href = url; a.download = r.name; a.click(); }
+      setTimeout(() => URL.revokeObjectURL(url), 60000);
+    } catch (e) { toast(e.message, 'err'); }
+  }));
+}

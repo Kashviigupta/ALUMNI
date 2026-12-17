@@ -47,6 +47,13 @@ Every push to `main` is built and published by `.github/workflows/pages.yml`. Pa
   - Server: set `GNEWS_API_KEY` in the environment before `npm start`. Never commit the key.
   - GitHub Pages build: each visitor can paste their own free key under Live news, "Add a free news key". It stays in that browser only. Do not bake a key into the Pages build, since anything in a static site is public.
 
+## Profiles, resumes and college spreadsheets
+
+- **LinkedIn link, phone and resume** can be added in Settings by every role. LinkedIn links are validated (https linkedin.com only). Phone numbers stay hidden from other members unless the person opts in. Resumes are PDF only (max 400 KB) and visible to alumni, faculty and admins of the same college, never to other students. Alumni open a student's profile and resume from Requests.
+- **Spreadsheets for the college** (admin, Data exports tab): alumni, students and faculty as CSV, rebuilt from live data on every download. They include emails and phone numbers, so treat them as confidential. Cells that could run as spreadsheet formulas are neutralised.
+- **Always-current files:** the server also keeps `data/exports/<college>/alumni.csv`, `students.csv` and `faculty.csv` on disk, rewritten within seconds of any change (only when content changed).
+- **Auto-refreshing link:** admins can create a private key and get a URL per sheet that Excel (Data, Get Data, From Web) or Google Sheets (`IMPORTDATA`) can refresh on a schedule. Rotate the key to cut off old links. Not available in the GitHub Pages demo, which has no server.
+
 ## How the "AI" works (honestly)
 
 This build ships **no LLM and no ML model**. The assistant, matching and roadmap are transparent, dependency-free logic that follows the concept note's cold-start path:

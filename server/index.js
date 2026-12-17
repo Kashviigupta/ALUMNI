@@ -20,7 +20,7 @@ export function createApp({ fresh = false } = {}) {
     res.setHeader('Content-Security-Policy', "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; script-src 'self'; connect-src 'self'; frame-ancestors 'none'");
     next();
   });
-  app.use(express.json({ limit: '300kb' }));
+  app.use(express.json({ limit: '700kb' }));
   app.get('/api/health', (req, res) => res.json({ ok: true, time: Date.now() }));
   app.use('/api', router);
   app.use('/api', (req, res) => res.status(404).json({ error: 'Not found.' }));

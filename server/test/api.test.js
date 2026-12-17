@@ -134,3 +134,56 @@ test('news endpoint always answers with a clear shape, even offline', async () =
   assert.ok(r.body.items.length > 0 || r.body.note);
   assert.equal((await call('/news')).status, 401);
 });
+
+test('profile links: LinkedIn validated, phone private until opted in', async () => {
+  const a = await login('alumni@aurora.edu'); const s = await login('student@aurora.edu');
+  assert.equal((await call('/me', { token: a, method: 'PATCH', body: { linkedin: 'https://evil.example.com/in/x' } })).status, 422);
+  assert.equal((await call('/me', { token: a, method: 'PATCH', body: { linkedin: 'javascript:alert(1)' } })).status, 422);
+  assert.equal((await call('/me', { token: a, method: 'PATCH', body: { phone: 'call me' } })).status, 422);
+  const ok = await call('/me', { token: a, method: 'PATCH', body: { linkedin: 'https://www.linkedin.com/in/meera-k', phone: '+91 98765 43210' } });
+  assert.equal(ok.status, 200); assert.equal(ok.body.user.phone, '+91 98765 43210');
+  const me = (await call('/me', { token: a })).body.user;
+  const seen = (await call(`/alumni/${me.id}`, { token: s })).body;
+  assert.equal(seen.linkedin, 'https://www.linkedin.com/in/meera-k'); assert.equal(seen.phone, undefined); // hidden by default
+  await call('/me', { token: a, method: 'PATCH', body: { consent: { directory: true, phone: true } } });
+  assert.equal((await call(`/alumni/${me.id}`, { token: s })).body.phone, '+91 98765 43210');
+});
+
+test('resumes: PDF only, size capped, visible to alumni/faculty but not other students', async () => {
+  const s = await login('student@aurora.edu'); const a = await login('alumni@aurora.edu'); const f = await login('faculty@aurora.edu');
+  const meS = (await call('/me', { token: s })).body.user;
+  const pdf = Buffer.from('%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF').toString('base64');
+  assert.equal((await call('/me/resume', { token: s, method: 'PUT', body: { name: 'cv.pdf', data: Buffer.from('MZ not a pdf').toString('base64') } })).status, 422);
+  assert.equal((await call('/me/resume', { token: s, method: 'PUT', body: { name: 'cv.pdf', data: Buffer.concat([Buffer.from('%PDF-'), Buffer.alloc(500 * 1024)]).toString('base64') } })).status, 413);
+  assert.equal((await call('/me/resume', { token: s, method: 'PUT', body: { name: '../../cv', data: pdf } })).status, 200);
+  assert.equal((await call(`/resume/${meS.id}`, { token: a })).status, 200);
+  assert.equal((await call(`/resume/${meS.id}`, { token: f })).status, 200);
+  assert.equal((await call(`/resume/${meS.id}`, { token: s })).status, 200); // owner
+  assert.equal((await call(`/resume/${meS.id}`, { token: await login('student@meridian.edu') })).status, 404); // other college
+  const peer = (await call('/directory?limit=1', { token: s })).body.items[0];
+  assert.equal((await call(`/people/${meS.id}`, { token: s })).status, 403); // students cannot browse student profiles
+  const p = await call(`/people/${meS.id}`, { token: a }); assert.equal(p.status, 200); assert.equal(p.body.resumeName, 'cv.pdf'); assert.equal(p.body.resume, undefined);
+  assert.ok(peer);
+});
+
+test('exports: admin-only, tenant-scoped, formula-safe CSV, private feed key', async () => {
+  const adm = await login('admin@aurora.edu'); const s = await login('student@aurora.edu'); const a = await login('alumni@aurora.edu');
+  const raw = async (path, token) => { const r = await fetch(base + path, { headers: token ? { Authorization: `Bearer ${token}` } : {} }); return { status: r.status, text: await r.text(), type: r.headers.get('content-type') }; };
+  assert.equal((await raw('/admin/export/alumni', s)).status, 403);
+  await call('/me', { token: a, method: 'PATCH', body: { bio: 'x', title: '=HYPERLINK("http://evil","click")' } });
+  const csv = await raw('/admin/export/alumni', adm);
+  assert.equal(csv.status, 200); assert.match(csv.type, /text\/csv/); assert.ok(csv.text.startsWith('Alumni ID,Name,Email,Phone,LinkedIn')); // fetch strips the BOM when decoding; check raw bytes too
+  const bytes = new Uint8Array(await (await fetch(base + '/admin/export/alumni', { headers: { Authorization: `Bearer ${adm}` } })).arrayBuffer()); assert.deepEqual([...bytes.slice(0, 3)], [0xef, 0xbb, 0xbf]);
+  assert.ok(csv.text.includes("'=HYPERLINK")); assert.ok(!/,=HYPERLINK/.test(csv.text)); // formula defused
+  assert.ok(!csv.text.includes('meridian.edu')); // only this college
+  const stu = await raw('/admin/export/students', adm); assert.ok(stu.text.includes('student@aurora.edu')); assert.ok(stu.text.includes('Mentoring requests made'));
+  assert.equal((await raw('/admin/export/nonsense', adm)).status, 404);
+  assert.equal((await raw('/export/feed/aurora/alumni?key=guess')).status, 404); // no key set yet
+  const { key } = (await call('/admin/export-key', { token: adm, method: 'POST' })).body;
+  assert.equal((await raw(`/export/feed/aurora/alumni.csv?key=${key}`)).status, 200);
+  assert.equal((await raw(`/export/feed/meridian/alumni.csv?key=${key}`)).status, 404); // key is per college
+  assert.equal((await raw(`/export/feed/aurora/alumni.csv?key=${key}x`)).status, 404);
+  const key2 = (await call('/admin/export-key', { token: adm, method: 'POST' })).body.key;
+  assert.equal((await raw(`/export/feed/aurora/alumni.csv?key=${key}`)).status, 404); // rotated
+  assert.equal((await raw(`/export/feed/aurora/students.csv?key=${key2}`)).status, 200);
+});

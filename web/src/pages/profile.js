@@ -1,6 +1,6 @@
 import { api } from '../api.js';
 import { esc, $, $$, avatar, icon, chips, toast, fmtDate, fmtTime, modal, timeAgo } from '../ui.js';
-import { openRequestModal, badgeChips, score } from './_shared.js';
+import { openRequestModal, badgeChips, score, contactBlock, bindResume } from './_shared.js';
 import { createJourney, typeColor } from '../three/journey.js';
 import { CLUSTER_NAMES } from '../state.js';
 
@@ -11,7 +11,7 @@ export default async function profile({ root, params, state, nav, reload }) {
   const me = state.user; const evs = [...a.careerPath].sort((x, y) => y.year - x.year);
   root.innerHTML = `<a class="btn sm ghost" href="#/app/directory" style="margin-bottom:12px">${icon('arrow', 14)} Directory</a>
   <div class="profile-top"><div class="hero-card"><div class="person">${avatar(a, 84)}<div class="grow"><h2 style="font-size:30px">${esc(a.name)} ${a.verified ? `<span class="verified" title="Verified alum">${icon('check', 20)}</span>` : '<span class="chip warn">Pending verification</span>'}</h2><div class="muted">${esc(a.title)} at ${esc(a.company)}</div><div class="xs dim">${esc(state.inst.short)} '${String(a.batch).slice(2)} - ${esc(a.branch)} - ${esc(a.city)}, ${esc(a.country || '')}</div></div>${a.match && a.match.score > 0 ? `<div class="col" style="align-items:center;gap:4px">${score(a.match.score)}<span class="xs dim">your match</span></div>` : ''}</div>
-    <p style="margin:18px 0">${esc(a.bio || '')}</p>
+    <p style="margin:18px 0 0">${esc(a.bio || '')}</p>${contactBlock(a, state.user)}<div style="height:18px"></div>
     ${a.match?.reasons.length ? `<div class="reasons" style="margin-bottom:14px">${a.match.reasons.map((r) => `<span class="chip brand">${esc(r)}</span>`).join('')}</div>` : ''}
     <div class="row wrap" style="gap:6px"><span class="xs dim" style="width:100%">How I can help</span>${chips(a.help, 'good')}</div><div class="row wrap" style="gap:6px;margin-top:10px"><span class="xs dim" style="width:100%">Skills and background</span>${chips(a.skills)}${chips(a.background, 'brand')}</div>
     <div class="row wrap" style="margin-top:14px">${badgeChips(a.badges)}${a.rating ? `<span class="chip">${a.rating.toFixed(1)} rating</span>` : ''}<span class="chip">${a.mentored} mentored</span><span class="chip">${a.responseRate}% response</span></div>
@@ -21,6 +21,7 @@ export default async function profile({ root, params, state, nav, reload }) {
   <div class="grid g2" style="margin-top:20px"><div class="card"><h3>Career path - ${esc(CLUSTER_NAMES[a.cluster] || '')}</h3><div class="timeline" style="margin-top:14px">${evs.map((e) => `<div class="tl-item"><div class="y">${e.year}</div><b>${esc(e.title)}</b><div class="xs muted">${esc(e.org || '')}</div></div>`).join('')}</div></div>
   <div class="col"><div class="card"><h3>Office hours</h3>${a.slots.length ? a.slots.map((s) => `<div class="list-item"><div class="grow"><b>${fmtDate(s.start)}</b> <span class="muted">${fmtTime(s.start)}</span><div class="xs dim">${s.minutes} minutes - video link after booking</div></div>${me.role === 'student' ? `<button class="btn primary sm" data-slot="${s.id}">Book</button>` : ''}</div>`).join('') : '<p class="muted sm" style="margin-top:8px">No open slots right now. Send a request instead.</p>'}</div>
   <div class="card"><h3>Thank-yous</h3>${a.thanks.length ? a.thanks.map((t) => `<div class="list-item" style="align-items:flex-start"><div><div class="sm">"${esc(t.note)}"</div><div class="xs dim">${esc(t.from || 'A student')} - ${timeAgo(t.at)}</div></div></div>`).join('') : '<p class="muted sm" style="margin-top:8px">No thank-yous yet.</p>'}${me.role === 'student' ? '<button class="btn sm" id="thank" style="margin-top:12px">Send a thank-you</button>' : ''}</div></div></div>`;
+  bindResume(root);
   const j = createJourney($('#jstage'), a.careerPath);
   $('#req', root)?.addEventListener('click', () => openRequestModal(a, { onDone: reload }));
   $('#micro', root)?.addEventListener('click', () => openRequestModal(a, { kind: 'micro', onDone: reload }));

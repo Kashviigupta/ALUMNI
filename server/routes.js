@@ -3,6 +3,7 @@ import { db, save } from './store.js';
 import { hashPassword, verifyPassword, signToken, verifyToken } from './auth.js';
 import { CITIES, CLUSTER_LABELS, ROADMAP, BRANCHES } from './seed.js';
 import { blogRoutes } from './blog.js';
+import { exportFeedRoutes, exportAdminRoutes } from './exports.js';
 import { similarityScore, rankMentors, answerQuestion, draftMessage, tokenize, jaccard, moderate, badgesFor, roadmapFor } from './ai.js';
 
 export const router = express.Router();
@@ -15,6 +16,8 @@ const bad = (res, code, msg, extra = {}) => res.status(code).json({ error: msg, 
 const str = (v, max = 500) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
 const arr = (v, max = 12, len = 40) => (Array.isArray(v) ? v.map((x) => str(x, len)).filter(Boolean).slice(0, max) : []);
 const num = (v, lo, hi, d) => { const n = Number(v); return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : d; };
+const linkedinOk = (v) => /^https:\/\/([a-z]{2,3}\.)?linkedin\.com\/(in|pub|company)\/[A-Za-z0-9\-_%.]{2,100}\/?(\?[^\s]*)?$/i.test(v);
+const phoneNorm = (v) => { const raw = str(v, 24); if (!raw) return ''; const d = raw.replace(/[\s().-]/g, ''); return /^\+?\d{7,15}$/.test(d) ? raw.replace(/\s+/g, ' ') : null; };
 const isHex = (c) => typeof c === 'string' && /^#[0-9a-fA-F]{6}$/.test(c);
 const byId = (col, id) => db[col].find((x) => x.id === id);
 const inst = (req) => db.institutions.find((i) => i.id === req.user.instId);
@@ -26,6 +29,9 @@ const publicUser = (u, viewer) => {
   const self = viewer && viewer.id === u.id;
   const out = { ...rest };
   if (!self && !(consent && consent.contact)) delete out.email; // emails hidden by default (DPDP-aligned)
+  if (!self && !(consent && consent.phone)) delete out.phone; // phone numbers only if the person opted in
+  if (self) out.consent = consent;
+  out.resumeName = u.resume ? u.resume.name : undefined; delete out.resume;
   if (!self) { delete out.demo; }
   out.badges = u.role === 'alumni' ? badgesFor(u) : undefined;
   return out;
@@ -189,6 +195,7 @@ router.get('/public/preview', (req, res) => {
   });
 });
 
+exportFeedRoutes(router, { limiter });
 router.use(auth); // everything below needs a session
 
 router.get('/me', (req, res) => res.json({ user: publicUser(req.user, req.user), institution: instSummary(inst(req)) }));
@@ -206,7 +213,9 @@ router.patch('/me', (req, res) => {
   if (b.cluster && CLUSTER_LABELS[b.cluster]) { u.cluster = b.cluster; if (u.role === 'student') u.goal = CLUSTER_LABELS[b.cluster]; }
   if (b.company !== undefined && u.role === 'alumni') u.company = str(b.company, 60);
   if (b.title !== undefined && u.role === 'alumni') u.title = str(b.title, 60);
-  if (b.consent && typeof b.consent === 'object') u.consent = { directory: !!b.consent.directory, contact: !!b.consent.contact, newsletter: !!b.consent.newsletter };
+  if (b.linkedin !== undefined) { const l = str(b.linkedin, 200); if (l && !linkedinOk(l)) return bad(res, 422, 'That does not look like a LinkedIn profile link. Use the full address, e.g. https://www.linkedin.com/in/your-name'); u.linkedin = l; }
+  if (b.phone !== undefined) { const ph = phoneNorm(b.phone); if (ph === null) return bad(res, 422, 'Enter a valid phone number with 7 to 15 digits, e.g. +91 98765 43210.'); u.phone = ph; }
+  if (b.consent && typeof b.consent === 'object') u.consent = { directory: !!b.consent.directory, contact: !!b.consent.contact, phone: !!b.consent.phone, newsletter: !!b.consent.newsletter };
   save(); res.json({ user: publicUser(u, u) });
 });
 
@@ -217,6 +226,7 @@ router.get('/me/export', (req, res) => {
   res.json({ profile: { ...req.user, passwordHash: undefined }, mentorships: db.mentorships.filter((m) => m.studentId === id || m.alumniId === id), messages: db.messages.filter((m) => m.from === id || m.to === id), questions: db.questions.filter((q) => q.authorId === id) });
 });
 router.delete('/me', (req, res) => {
+  if (db.resumes) delete db.resumes[req.user.id];
   if (req.user.demo || req.user.role === 'admin') return bad(res, 403, 'Demo and admin accounts cannot be deleted here.');
   const id = req.user.id;
   db.users = db.users.filter((u) => u.id !== id); db.messages = db.messages.filter((m) => m.from !== id && m.to !== id);
@@ -592,6 +602,30 @@ router.get('/leaderboard', (req, res) => {
 router.get('/announcements', (req, res) => res.json(db.announcements.filter(same(req)).sort((a, b) => b.at - a.at).slice(0, 10)));
 
 blogRoutes(router, { role, same, card, byId, audit });
+exportAdminRoutes(router, { role, audit, inst });
+
+// ================= RESUMES & PEOPLE =================
+router.put('/me/resume', (req, res) => {
+  const name = str(req.body?.name, 80).split(/[\\/]/).pop().replace(/[^\w .()-]/g, '_').replace(/^\.+/, '') || 'resume.pdf'; const data = String(req.body?.data || '').replace(/^data:application\/pdf;base64,/, '');
+  if (!/^[A-Za-z0-9+/=]+$/.test(data)) return bad(res, 422, 'Upload a PDF file.');
+  if (!data.startsWith('JVBERi')) return bad(res, 422, 'Only PDF resumes are accepted.'); // "%PDF" in base64
+  const size = Math.floor(data.length * 3 / 4); if (size > 400 * 1024) return bad(res, 413, 'Please keep the resume under 400 KB.');
+  (db.resumes ||= {})[req.user.id] = data; req.user.resume = { name: name.toLowerCase().endsWith('.pdf') ? name : `${name}.pdf`, size, at: Date.now() };
+  save(); res.json({ resume: req.user.resume });
+});
+router.delete('/me/resume', (req, res) => { if (db.resumes) delete db.resumes[req.user.id]; delete req.user.resume; save(); res.json({ ok: true }); });
+router.get('/resume/:id', (req, res) => {
+  const u = byId('users', req.params.id);
+  if (!u || u.instId !== req.user.instId || !u.resume || !db.resumes?.[u.id]) return bad(res, 404, 'No resume uploaded.');
+  if (u.id !== req.user.id && !['alumni', 'faculty', 'admin'].includes(req.user.role)) return bad(res, 403, 'Resumes are visible to alumni and faculty.');
+  res.json({ name: u.resume.name, data: db.resumes[u.id] });
+});
+router.get('/people/:id', role('alumni', 'faculty', 'admin'), (req, res) => {
+  const u = byId('users', req.params.id);
+  if (!u || u.instId !== req.user.instId) return bad(res, 404, 'Profile not found.');
+  const p = publicUser(u, req.user);
+  res.json({ ...p, goal: u.goal, year: u.year, interests: u.interests, cluster_label: CLUSTER_LABELS[u.cluster] });
+});
 
 // ================= DASHBOARDS =================
 router.get('/dashboard', (req, res) => {
