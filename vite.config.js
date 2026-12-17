@@ -21,7 +21,7 @@ export default defineConfig({
   root: 'web',
   base: STATIC ? './' : '/',
   plugins: [swap],
-  define: STATIC ? { 'import.meta.env.VITE_STATIC': 'true' } : {},
+  define: { 'import.meta.env.VITE_STATIC': JSON.stringify(STATIC) },
   build: { outDir: '../dist', emptyOutDir: true, chunkSizeWarningLimit: 1200 },
   server: { port: 5173, proxy: { '/api': 'http://localhost:3001' } },
 });
