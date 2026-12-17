@@ -14,7 +14,7 @@ export function createGlobe(container, { cities, home, onPick }) {
   for (let i = 0; i < N; i++) { const y = 1 - (i / (N - 1)) * 2; const rr = Math.sqrt(1 - y * y); const th = Math.PI * (3 - Math.sqrt(5)) * i; pa.set([Math.cos(th) * rr * RAD, y * RAD, Math.sin(th) * rr * RAD], i * 3); const c = brand.clone().lerp(brand2, (y + 1) / 2).multiplyScalar(0.55); ca.set([c.r, c.g, c.b], i * 3); sa[i] = 0.7; }
   const dg = new THREE.BufferGeometry(); dg.setAttribute('position', new THREE.BufferAttribute(pa, 3)); dg.setAttribute('color', new THREE.BufferAttribute(ca, 3)); dg.setAttribute('size', new THREE.BufferAttribute(sa, 1));
   const dm = glowMaterial({ scale: 260, opacity: 0.8 }); globe.add(new THREE.Points(dg, dm));
-  globe.add(new THREE.Mesh(new THREE.SphereGeometry(RAD * 0.985, 48, 48), new THREE.MeshBasicMaterial({ color: 0x070a1c, transparent: true, opacity: 0.92 })));
+  const core = new THREE.Mesh(new THREE.SphereGeometry(RAD * 0.985, 48, 48), new THREE.MeshBasicMaterial({ color: 0x070a1c })); core.renderOrder = -10; globe.add(core); // opaque, drawn first: hides the far side, never covers the front dots
   // graticule
   const gl = []; for (let lat = -60; lat <= 60; lat += 30) { for (let lon = -180; lon < 180; lon += 4) { const a = toVec(THREE, lat, lon, RAD * 1.002); const b = toVec(THREE, lat, lon + 4, RAD * 1.002); gl.push(a.x, a.y, a.z, b.x, b.y, b.z); } }
   for (let lon = -180; lon < 180; lon += 30) { for (let lat = -80; lat < 80; lat += 4) { const a = toVec(THREE, lat, lon, RAD * 1.002); const b = toVec(THREE, lat + 4, lon, RAD * 1.002); gl.push(a.x, a.y, a.z, b.x, b.y, b.z); } }
@@ -25,15 +25,15 @@ export function createGlobe(container, { cities, home, onPick }) {
   // beacons
   const list = cities.filter((c) => c.lat !== undefined); const hp = toVec(THREE, home.lat, home.lon, RAD);
   const bp = new Float32Array(list.length * 3), bc = new Float32Array(list.length * 3), bs = new Float32Array(list.length); const max = Math.max(1, ...list.map((c) => c.count));
-  list.forEach((c, i) => { const p = toVec(THREE, c.lat, c.lon, RAD * 1.01); c.p = p; bp.set([p.x, p.y, p.z], i * 3); bc.set([brand2.r, brand2.g, brand2.b], i * 3); bs[i] = 6 + (c.count / max) * 12; });
+  list.forEach((c, i) => { const p = toVec(THREE, c.lat, c.lon, RAD * 1.01); c.p = p; bp.set([p.x, p.y, p.z], i * 3); bc.set([brand2.r, brand2.g, brand2.b], i * 3); bs[i] = 2.4 + (c.count / max) * 3.4; });
   const bg = new THREE.BufferGeometry(); bg.setAttribute('position', new THREE.BufferAttribute(bp, 3)); bg.setAttribute('color', new THREE.BufferAttribute(bc, 3)); bg.setAttribute('size', new THREE.BufferAttribute(bs, 1));
   const beacons = new THREE.Points(bg, glowMaterial({ scale: 300, opacity: 1 })); globe.add(beacons);
-  const hg = new THREE.BufferGeometry(); hg.setAttribute('position', new THREE.Float32BufferAttribute([hp.x * 1.01, hp.y * 1.01, hp.z * 1.01], 3)); hg.setAttribute('color', new THREE.Float32BufferAttribute([1, 1, 1], 3)); hg.setAttribute('size', new THREE.Float32BufferAttribute([22], 1)); globe.add(new THREE.Points(hg, glowMaterial({ scale: 300, opacity: 0.9 })));
+  const hg = new THREE.BufferGeometry(); hg.setAttribute('position', new THREE.Float32BufferAttribute([hp.x * 1.01, hp.y * 1.01, hp.z * 1.01], 3)); hg.setAttribute('color', new THREE.Float32BufferAttribute([1, 1, 1], 3)); hg.setAttribute('size', new THREE.Float32BufferAttribute([9], 1)); globe.add(new THREE.Points(hg, glowMaterial({ scale: 300, opacity: 0.9 })));
   // arcs
   const arcs = []; const SEG = 48;
   list.forEach((c) => { if (c.city === home.city) return; const a = hp.clone(); const b = c.p.clone(); const mid = a.clone().add(b).multiplyScalar(0.5).normalize().multiplyScalar(RAD * (1.25 + a.distanceTo(b) / 60)); const curve = new THREE.QuadraticBezierCurve3(a, mid, b); const pts = curve.getPoints(SEG); arcs.push({ curve, t: Math.random(), v: 0.12 + Math.random() * 0.2 });
     const g = new THREE.BufferGeometry().setFromPoints(pts); globe.add(new THREE.Line(g, new THREE.LineBasicMaterial({ color: brand, transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false }))); });
-  const pg = new THREE.BufferGeometry(); const pp = new Float32Array(arcs.length * 3), pc = new Float32Array(arcs.length * 3), ps = new Float32Array(arcs.length).fill(5);
+  const pg = new THREE.BufferGeometry(); const pp = new Float32Array(arcs.length * 3), pc = new Float32Array(arcs.length * 3), ps = new Float32Array(arcs.length).fill(2.6);
   arcs.forEach((_, i) => pc.set([1, 1, 1], i * 3)); pg.setAttribute('position', new THREE.BufferAttribute(pp, 3)); pg.setAttribute('color', new THREE.BufferAttribute(pc, 3)); pg.setAttribute('size', new THREE.BufferAttribute(ps, 1));
   const pulses = new THREE.Points(pg, glowMaterial({ scale: 300, opacity: 1 })); globe.add(pulses);
   // stars
@@ -42,7 +42,7 @@ export function createGlobe(container, { cities, home, onPick }) {
   // controls
   const controls = new OrbitControls(camera, renderer.domElement); controls.enableDamping = true; controls.enablePan = false; controls.minDistance = 17; controls.maxDistance = 42; controls.autoRotate = !reduced(); controls.autoRotateSpeed = 0.5; controls.rotateSpeed = 0.6;
   renderer.domElement.style.touchAction = 'pan-y';
-  globe.rotation.y = -((home.lon + 180) * Math.PI / 180) + Math.PI * 1.5 - 0.0; // face home city initially
+  globe.rotation.set(home.lat * Math.PI / 180 * 0.55, Math.PI / 2 - (home.lon + 180) * Math.PI / 180, 0); // face the campus initially
   const ray = new THREE.Raycaster(); ray.params.Points.threshold = 0.8; let hover = -1; let downAt = null;
   renderer.domElement.addEventListener('pointerdown', (e) => { downAt = [e.clientX, e.clientY]; controls.autoRotate = false; });
   renderer.domElement.addEventListener('pointerup', (e) => { if (downAt && Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) < 5 && hover >= 0 && onPick) onPick(list[hover]); downAt = null; });

@@ -108,8 +108,8 @@ export function answerQuestion(msg, questions, alumni, me) {
 
 export function draftMessage(me, a, ask) {
   const first = a.name.split(' ')[0];
-  const goal = (me.goal || 'build a career in my field').replace(/^./, (c) => c.toLowerCase());
-  const bg = (me.background || [])[0] ? ` I am also ${me.background[0].toLowerCase().replace('learner', 'learner')}, so your journey feels close to mine.` : '';
+  const goal = me.goal || 'build a strong career in my field';
+  const bg = (me.background || [])[0] ? ` My background (${me.background[0].toLowerCase()}) makes your journey feel close to mine.` : '';
   const what = ask || `a quick piece of advice on ${(a.skills && a.skills[0]) || 'getting started'}`;
-  return `Hi ${first}, I am ${me.name.split(' ')[0]}, a year ${me.year || ''} ${me.branch || ''} student. I want to ${goal}, and I noticed you went from ${a.branch} here to ${a.title} at ${a.company}.${bg} Could I ask for ${what}? Even 15 minutes would help, and I will come prepared with specific questions. Thank you for your time!`.replace(/\s{2,}/g, ' ');
+  return `Hi ${first}, I am ${me.name.split(' ')[0]}, a year ${me.year || ''} ${me.branch || ''} student. My goal is: ${goal}. I noticed you went from ${a.branch} here to ${a.title} at ${a.company}.${bg} Could I ask for ${what}? Even 15 minutes would help, and I will come prepared with specific questions. Thank you for your time!`.replace(/\s{2,}/g, ' ');
 }

@@ -178,7 +178,7 @@ router.get('/public/preview', (req, res) => {
   const alumni = db.users.filter((u) => u.role === 'alumni' && u.verified && u.consent?.directory);
   const cities = {};
   alumni.forEach((u) => { const c = cities[u.city] ||= { city: u.city, lat: CITIES[u.city]?.[0], lon: CITIES[u.city]?.[1], country: CITIES[u.city]?.[2], count: 0 }; c.count++; });
-  const feat = [...alumni].sort((a, b) => b.points - a.points).slice(0, 8);
+  const seen = new Set(); const feat = [...alumni].sort((a, b) => b.points - a.points).filter((a) => !seen.has(a.name) && seen.add(a.name)).slice(0, 8);
   const star = alumni.find((u) => u.demo) || feat[0];
   res.json({
     cities: Object.values(cities).filter((c) => c.lat !== undefined), home: { city: 'Pune', lat: CITIES.Pune[0], lon: CITIES.Pune[1] },

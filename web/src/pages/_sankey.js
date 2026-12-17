@@ -4,7 +4,7 @@ const COL_COLORS = ['#8b93b8', '#338ced', '#00a888', '#e76624']; // validated ca
 
 // Interactive Sankey: stages left->right, link width = number of alumni. Accessible: nodes are buttons, table alternative below.
 export function renderSankey(container, data, { onNode, selected } = {}) {
-  const W = 920; const H = 420; const padY = 18; const nodeW = 16; const cols = 4;
+  const W = 920; const H = 440; const padY = 18; const nodeW = 16; const cols = 4;
   const byCol = Array.from({ length: cols }, () => []); data.nodes.forEach((n) => byCol[n.col].push(n));
   const total = Math.max(1, data.total); const usable = H - padY * 2;
   byCol.forEach((col) => { const gap = 12; const sum = col.reduce((s, n) => s + n.count, 0); const scale = (usable - gap * (col.length - 1)) / Math.max(sum, 1); let y = padY + (usable - (sum * scale + gap * (col.length - 1))) / 2; col.forEach((n) => { n.h = Math.max(6, n.count * scale); n.y = y; n.x = 14 + (n.col * (W - 28 - nodeW - 140)) / (cols - 1); n.out = 0; n.in = 0; y += n.h + gap; }); });
