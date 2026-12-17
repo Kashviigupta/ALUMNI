@@ -41,7 +41,7 @@ function limiter(max, windowMs) {
     arrh.push(now); hits.set(k, arrh); next();
   };
 }
-setInterval(() => hits.clear(), 10 * 60 * 1000).unref();
+{ const t = setInterval(() => hits.clear(), 10 * 60 * 1000); if (t && t.unref) t.unref(); }
 
 // ---------- auth middleware ----------
 function auth(req, res, next) {

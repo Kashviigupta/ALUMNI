@@ -28,6 +28,10 @@ Data persists to `data/db.json` (git-ignored). Set `ALUMNIVERSE_SECRET` to fix t
 
 Demo personas can switch portals from the sidebar; the whole UI re-themes to the other institution.
 
+## Live demo (GitHub Pages)
+
+Every push to `main` is built and published by `.github/workflows/pages.yml`. Pages only hosts static files, so that build (`npm run build:static`) runs the same API code inside the browser on the sample data. Changes are saved in the visitor's own browser (localStorage) and are not shared between people, and demo sign-in there is not secure. For a real multi-user deployment run the Express server (`npm start`).
+
 ## What is in it
 
 - **Landing**: interactive 3D Alumni Galaxy hero (scroll-driven camera), live institution cards, directory / career-pathway / global-network previews, 3D career journey.
