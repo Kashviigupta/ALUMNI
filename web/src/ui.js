@@ -40,6 +40,9 @@ export function modal(html, { title = '', wide = false } = {}) {
 }
 
 export const icons = {
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/>',
+  moon: '<path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/>',
+  device: '<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/>',
   send: '<path d="M4 11.5L20 4l-6 16-3-7zM11 13l9-9"/>',
   trend: '<path d="M4 17l5.5-6 4 3.5L20 7M15 7h5v5"/>',
   pulse: '<path d="M3 12h4l3-8 4 16 3-8h4"/>',
@@ -73,13 +76,24 @@ export const icons = {
 export const icon = (n, s = 20) => `<svg class="ic" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icons[n] || ''}</svg>`;
 
 // Apply an institution's brand to the whole UI (colors cascade through CSS variables).
+// Light, dark or follow the device. theme.js stores the choice and applies it.
+const isDark = () => document.documentElement.dataset.theme === 'dark';
+export const themePick = () => `<div class="theme-pick" role="group" aria-label="Theme">${[['light', 'Light', 'sun'], ['dark', 'Dark', 'moon'], ['auto', 'Device', 'device']].map(([k, t, i]) => `<button type="button" data-theme-set="${k}" aria-pressed="${window.theme.get() === k}">${icon(i, 17)}${t}</button>`).join('')}</div>`;
+export const themeToggle = () => `<button type="button" class="icon-btn" data-theme-toggle aria-label="Switch between light and dark theme" title="Light or dark theme">${icon(isDark() ? 'sun' : 'moon', 19)}</button>`;
+document.addEventListener('click', (e) => {
+  const b = e.target.closest?.('[data-theme-set], [data-theme-toggle]'); if (b) window.theme.set(b.dataset.themeSet || (isDark() ? 'light' : 'dark'));
+});
+window.addEventListener('themechange', () => {
+  $$('[data-theme-set]').forEach((x) => x.setAttribute('aria-pressed', x.dataset.themeSet === window.theme.get()));
+  $$('[data-theme-toggle]').forEach((x) => { x.innerHTML = icon(isDark() ? 'sun' : 'moon', 19); });
+});
 export function applyBrand(inst) {
   const r = document.documentElement.style;
   const brand = inst?.colors?.brand || '#01d476'; const b2 = inst?.colors?.brand2 || '#0a9bf5';
   r.setProperty('--brand', brand); r.setProperty('--brand-2', b2);
   r.setProperty('--brand-rgb', hexToRgb(brand).join(',')); r.setProperty('--brand2-rgb', hexToRgb(b2).join(','));
   const c = hexToRgb(brand); const towards = (to, bg, min) => { let x = c; for (let k = 0; k < 40 && contrast(x, bg) < min; k++) x = x.map((v) => Math.round(v + (to - v) * 0.06)); return `rgb(${x.join(',')})`; };
-  r.setProperty('--brand-ink', towards(0, [241, 241, 244], 5)); r.setProperty('--brand-lt', towards(255, [33, 33, 33], 5)); r.setProperty('--on-brand', contrast(c, [255, 255, 255]) >= 4.5 ? '#fff' : '#0c1712');
+  r.setProperty('--brand-ink-l', towards(0, [241, 241, 244], 5)); r.setProperty('--brand-ink-d', towards(255, [45, 46, 52], 5)); r.setProperty('--brand-lt', towards(255, [33, 33, 33], 5)); r.setProperty('--on-brand', contrast(c, [255, 255, 255]) >= 4.5 ? '#fff' : '#0c1712');
   window.dispatchEvent(new CustomEvent('brandchange', { detail: { brand, b2 } }));
 }
 const lum = (c) => c.map((v) => { const x = v / 255; return x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; }).reduce((s, v, i) => s + v * [0.2126, 0.7152, 0.0722][i], 0);
