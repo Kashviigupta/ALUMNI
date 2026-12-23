@@ -1,44 +1,50 @@
-# Alumniverse
+# ALUMNI ONE
 
-A premium, multi-institution alumni networking platform with an immersive 3D interface. Colleges launch their own branded alumni community (logo, colours, data); students, alumni, faculty and admins each get a tailored dashboard.
+One network for the students, faculty and alumni of a college. Each college gets its own name, logo, colours and private data, and can choose to connect with other colleges.
 
-Built from the *Interactive College Alumni Networking Platform* concept note.
+What is built, checked against the product blueprint: [docs/BLUEPRINT.md](docs/BLUEPRINT.md)
 
-## Run it
+## Try it on your computer
 
 ```bash
 npm install
-npm run build      # builds the web app into dist/
-npm start          # API + web app on http://localhost:3001
+npm run build
+npm start          # http://localhost:3001
 ```
 
-Development with hot reload: `npm run dev` (API on :3001, Vite on :5173). Tests: `npm test`.
+`npm run dev` reloads as you edit. `npm test` runs the tests. Sample data (3 colleges, made-up people) is added on first start. `RESET=1 npm start` starts over.
 
-Demo data is seeded on first start (3 institutions, 126 alumni). Reset it with `RESET=1 npm start`.
-Data persists to `data/db.json` (git-ignored). Set `ALUMNIVERSE_SECRET` to fix the token-signing key.
+Sample accounts, password `alumni123`: `student@`, `alumni@`, `faculty@` or `admin@`, followed by `aurora.edu`, `meridian.edu` or `northgate.edu`.
 
-### Demo accounts (password `alumni123`)
+## Publish it for real
 
-| Role | Aurora | Meridian | Northgate |
-|---|---|---|---|
-| Student | student@aurora.edu | student@meridian.edu | student@northgate.edu |
-| Alumna | alumni@aurora.edu | alumni@meridian.edu | alumni@northgate.edu |
-| Faculty | faculty@aurora.edu | faculty@meridian.edu | faculty@northgate.edu |
-| Admin | admin@aurora.edu | admin@meridian.edu | admin@northgate.edu |
+The site needs a server and a PostgreSQL database. **GitHub Pages cannot run either**, so the Pages address is only a demo: each visitor sees sample data saved in their own browser.
 
-Demo personas can switch portals from the sidebar; the whole UI re-themes to the other institution.
+**Render (simplest).** Open [this link](https://render.com/deploy?repo=https://github.com/Kashviigupta/ALUMNI), sign in, and approve. `render.yaml` creates the server and the database. Both are paid plans.
 
-## Live demo (GitHub Pages)
+**Any other host.** Use the `Dockerfile`, and set the values in [.env.example](.env.example).
 
-Every push to `main` is built and published by `.github/workflows/pages.yml`. Pages only hosts static files, so that build (`npm run build:static`) runs the same API code inside the browser on the sample data. Changes are saved in the visitor's own browser (localStorage) and are not shared between people, and demo sign-in there is not secure. For a real multi-user deployment run the Express server (`npm start`).
+Then:
 
-## What is in it
+1. Copy `ONBOARD_CODE` from the host's environment settings.
+2. Open the site, choose "Set up a college", and enter the code. This makes the first Alumni Cell account.
+3. Set `APP_URL` to the public address, and `SMTP_URL` and `MAIL_FROM` from an email provider. Without these, people can still join and an admin approves them, but no confirmation or password emails are sent.
+4. Add your members in Admin > Members > Import, from a CSV.
+5. Have a lawyer review the Privacy and Terms pages.
 
-- **Landing**: interactive 3D Alumni Galaxy hero (scroll-driven camera), live institution cards, directory / career-pathway / global-network previews, 3D career journey.
-- **Multi-institution**: onboarding wizard with live branded preview, per-portal theming, public portal pages, tenant-isolated data.
-- **Dashboards**: student, alumni, faculty, institution admin.
-- **Modules**: verified directory (cards + 3D galaxy), mentoring and office hours, *Seniors Who Were Like Me*, AI roadmap, Career Pathway Explorer (Sankey), Ask an Alum, Project Showcase (guide -> college -> published workflow, endorsements, pledges), Faculty-Industry Connect, jobs / referrals, events, chapters and circles, messaging, Wall of Impact, 3D global network, admin analytics with NAAC / NBA / NIRF CSV exports.
-- **Privacy and safety**: consent flags, emails hidden by default, phone/email/abuse blocking in messages, report flow, data export and deletion, audit log, rate limits, security headers.
+With `NODE_ENV=production` the site starts empty and the sample accounts do not exist. Set `DEMO=1` only for a public demo.
+
+**Keep one server running.** The app holds data in memory and saves every change to PostgreSQL. A second copy waits until the first stops, so updates are safe, but two cannot share the load. One server is fine for a pilot of several thousand members.
+
+**Backups.** Turn on daily backups in your database host. To make one yourself:
+
+```bash
+pg_dump "$DATABASE_URL" > backup.sql
+```
+
+## GitHub Pages demo
+
+Every push to `main` is tested and published by `.github/workflows/pages.yml`, using `npm run build:static`. It runs the same API code inside the browser. Do not enter real personal details there.
 
 ## Insights: blogs and live news
 
@@ -54,24 +60,17 @@ Every push to `main` is built and published by `.github/workflows/pages.yml`. Pa
 - **Always-current files:** the server also keeps `data/exports/<college>/alumni.csv`, `students.csv` and `faculty.csv` on disk, rewritten within seconds of any change (only when content changed).
 - **Auto-refreshing link:** admins can create a private key and get a URL per sheet that Excel (Data, Get Data, From Web) or Google Sheets (`IMPORTDATA`) can refresh on a schedule. Rotate the key to cut off old links. Not available in the GitHub Pages demo, which has no server.
 
-## How the "AI" works (honestly)
+## How the suggestions work
 
-This build ships **no LLM and no ML model**. The assistant, matching and roadmap are transparent, dependency-free logic that follows the concept note's cold-start path:
-
-- **Assistant**: TF-IDF-style retrieval over Ask an Alum answers. It cites the alumni posts it used and declines when nothing relevant exists (never guesses).
-- **Matching / Seniors Like Me**: rule-based scoring on branch, background tags, career path, skills, availability, rating and a fairness boost for less-loaded alumni.
-- **Roadmap**: a per-path blueprint where each step links to the alumni whose career events include that milestone; re-plans when steps are behind.
-- **Drafted first message**: a template filled from both profiles.
-
-`server/ai.js` is the single seam to swap in embeddings, a ranker or an LLM gateway later.
+There is no language model in this project. Search, matching, the roadmap and the assistant use rules and word matching, and always show why something was suggested. The assistant quotes posts from the college's own alumni and says so when it has no answer. `server/ai.js` is the place to connect a model later.
 
 ## Layout
 
 ```
-server/   Express API (routes.js), seed data, auth (scrypt + signed tokens), AI logic, tests
-web/      Vite app: router + shell (main.js), pages/, three/ (galaxy, globe, journey), styles.css
+server/   API, database, sign-in, email, matching, tests
+web/      the site: main.js (navigation), pages/, three/ (3D), styles.css
 ```
 
-## Known limits
+## Not included
 
-Single-process JSON store (swap for PostgreSQL per the concept note), polling instead of WebSockets for chat, no real email/WhatsApp/payments/video integrations (links and pledges are recorded only), no SSO/MFA.
+Payments, SMS codes, single sign-on, app store apps, video hosting. Chat checks for new messages every few seconds.

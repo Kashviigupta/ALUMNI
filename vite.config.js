@@ -13,6 +13,8 @@ const swap = {
     if (src === 'express') return demo('express.js');
     if (/\/auth\.js$/.test(src)) return demo('auth.js');
     if (/\/store\.js$/.test(src)) return demo('store.js');
+    if (/\/mail\.js$/.test(src)) return demo('mail.js');
+    if (/\/webhooks\.js$/.test(src)) return demo('webhooks.js');
     return null;
   },
 };

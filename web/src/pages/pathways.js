@@ -6,7 +6,7 @@ import { renderSankey } from './_sankey.js';
 export default async function pathways({ root, state }) {
   let branch = ''; let selected = null;
   root.innerHTML = `${pageHead('Career Pathway Explorer', 'Where do graduates actually go? Trace a path from branch to first step, career stage and location - then click any step to message the alumni on it.')}
-  <div class="tabs" id="br" style="margin-bottom:16px"></div><div class="grid g3" style="grid-template-columns:2fr 1fr;align-items:start"><div class="card"><div id="sk"></div></div><div class="card" id="pside"></div></div>`;
+  <div class="tabs" id="br" style="margin-bottom:16px"></div><div class="grid g3" data-split style="--cols:2fr 1fr;align-items:start"><div class="card"><div id="sk"></div></div><div class="card" id="pside"></div></div>`;
   const load = async () => {
     const d = await api(`/pathways${branch ? `?branch=${encodeURIComponent(branch)}` : ''}`);
     $('#br').innerHTML = ['', ...d.branches].map((b) => `<button class="tab ${b === branch ? 'on' : ''}" data-b="${esc(b)}">${b || 'All branches'}</button>`).join('');

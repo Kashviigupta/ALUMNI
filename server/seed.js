@@ -1,6 +1,7 @@
-// Deterministic seed data generator for Alumniverse.
+// Deterministic seed data generator for ALUMNI ONE.
 // Produces three branded institutions with students, alumni, faculty, Q&A, jobs, events, projects...
 import { hashPassword } from './auth.js';
+import { addExtras } from './seedextras.js';
 
 function rng(seed) {
   let a = seed >>> 0;
@@ -104,9 +105,9 @@ const BACKGROUNDS = ['First-generation learner', 'Hindi-medium schooling', 'Tier
 const HELP = ['Answer questions', 'Mentor', 'Review resumes', 'Mock interviews', 'Guest lecture', 'Post jobs', 'Refer candidates', '15-min calls'];
 
 const INSTITUTIONS = [
-  { slug: 'aurora', name: 'Aurora Institute of Technology', short: 'Aurora', tagline: 'Where curiosity meets the cosmos', city: 'Pune', emailDomain: 'aurora.edu', colors: { brand: '#8b5cf6', brand2: '#22d3ee' }, glyph: 'A', founded: 1994 },
+  { slug: 'aurora', name: 'Aurora Institute of Technology', short: 'Aurora', tagline: 'Curious minds, lasting ties', city: 'Pune', emailDomain: 'aurora.edu', colors: { brand: '#01d476', brand2: '#0a9bf5' }, glyph: 'A', founded: 1994 },
   { slug: 'meridian', name: 'Meridian University', short: 'Meridian', tagline: 'Lines of longitude, lifelines of learning', city: 'Bengaluru', emailDomain: 'meridian.edu', colors: { brand: '#f59e0b', brand2: '#f43f5e' }, glyph: 'M', founded: 1987 },
-  { slug: 'northgate', name: 'Northgate College of Engineering', short: 'Northgate', tagline: 'Build the north star', city: 'Delhi', emailDomain: 'northgate.edu', colors: { brand: '#10b981', brand2: '#3b82f6' }, glyph: 'N', founded: 2001 },
+  { slug: 'northgate', name: 'Northgate College of Engineering', short: 'Northgate', tagline: 'Build the north star', city: 'Delhi', emailDomain: 'northgate.edu', colors: { brand: '#3b82f6', brand2: '#06b6d4' }, glyph: 'N', founded: 2001 },
 ];
 
 export function seedDatabase() {
@@ -207,7 +208,7 @@ export function seedDatabase() {
     alumni.filter((a) => a.verified).slice(0, 20).forEach((a) => {
       for (let d = 1; d <= 3; d++) {
         const start = new Date(now + (d * 2 + Math.floor(R() * 2)) * DAY); start.setHours(18 + Math.floor(R() * 3), chance(0.5) ? 0 : 30, 0, 0);
-        db.slots.push({ id: id('s'), instId: iid, alumniId: a.id, start: start.getTime(), minutes: chance(0.6) ? 15 : 30, bookedBy: chance(0.15) ? pick(students).id : null, link: `https://meet.example.org/${a.id}-${d}` });
+        db.slots.push({ id: id('s'), instId: iid, alumniId: a.id, start: start.getTime(), minutes: chance(0.6) ? 15 : 30, bookedBy: chance(0.15) ? pick(students).id : null, link: '' });
       }
     });
 
@@ -314,7 +315,7 @@ export function seedDatabase() {
     const vAlumni = alumni.filter((a) => a.verified);
     for (let k = 0; k < 60; k++) {
       const a = pick(vAlumni); const st = pick(students);
-      db.mentorships.push({ id: id('m'), instId: iid, studentId: st.id, alumniId: a.id, kind: pick(['mentor', 'resume', 'mock', 'micro']), message: 'Completed session (seeded history).', status: 'completed', createdAt: now - Math.floor(R() * 170) * DAY, rating: 3 + Math.floor(R() * 3) });
+      db.mentorships.push({ id: id('m'), instId: iid, studentId: st.id, alumniId: a.id, kind: pick(['mentor', 'resume', 'mock', 'micro']), message: 'Sample past session.', status: 'completed', createdAt: now - Math.floor(R() * 170) * DAY, rating: 3 + Math.floor(R() * 3) });
     }
     for (let k = 0; k < 14; k++) {
       const a = pick(alumni); a.lastActive = now - (chance(0.3) ? 100 + R() * 150 : R() * 25) * DAY;
@@ -323,5 +324,5 @@ export function seedDatabase() {
     // Thanks + recognition
     alumni.slice(0, 8).forEach((a, k) => db.thanks.push({ id: id('t'), instId: iid, alumniId: a.id, fromId: pick(students).id, note: pick(['Your mock interview changed how I prepare.', 'Thank you for the honest resume feedback!', 'The 15-min call cleared months of confusion.']), at: now - k * DAY }));
   });
-  return db;
+  return addExtras(db);
 }

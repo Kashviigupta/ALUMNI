@@ -1,0 +1,25 @@
+# One-click hosting on Render: https://render.com/deploy?repo=https://github.com/Kashviigupta/ALUMNI
+# Creates the web server and a PostgreSQL database. Paid plans keep both awake and backed up.
+services:
+  - type: web
+    name: alumni-one
+    runtime: node
+    plan: starter
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: node server/index.js
+    healthCheckPath: /api/health
+    envVars:
+      - { key: NODE_ENV, value: production }
+      - { key: NODE_VERSION, value: "22" }
+      - { key: DATABASE_URL, fromDatabase: { name: alumni-one-db, property: connectionString } }
+      - { key: ALUMNIVERSE_SECRET, generateValue: true }
+      - { key: ONBOARD_CODE, generateValue: true }
+      # Fill these in from the Render dashboard. The site runs without them.
+      - { key: APP_URL, sync: false }
+      - { key: SMTP_URL, sync: false }
+      - { key: MAIL_FROM, sync: false }
+      - { key: CONTACT_EMAIL, sync: false }
+      - { key: GNEWS_API_KEY, sync: false }
+databases:
+  - name: alumni-one-db
+    plan: basic-256mb

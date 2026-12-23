@@ -1,15 +1,19 @@
 // Static-demo store: seeded in the browser, saved to localStorage so a reload keeps your changes.
 import { seedDatabase } from '../../../server/seed.js';
-const KEY = 'alumniverse_demo_db_v1';
+import { ensureShape } from '../../../server/shape.js';
+const KEY = 'alumni_one_demo_db_v3';
 export let db;
 let timer;
+globalThis.demoPhoto = (k) => { const p = db?.photos.find((x) => x.id === k); return p ? `data:image/jpeg;base64,${p.data}` : ''; };
 export function load() {
-  try { const s = localStorage.getItem(KEY); if (s) { db = JSON.parse(s); return db; } } catch { /* seed below */ }
+  try { const s = localStorage.getItem(KEY); if (s) { db = ensureShape(JSON.parse(s)); return db; } } catch { /* seed below */ }
   db = seedDatabase(); save(true); return db;
 }
+const w = () => { timer = null; try { localStorage.setItem(KEY, JSON.stringify(db)); } catch { /* storage full or blocked */ } };
 export function save(now = false) {
-  const w = () => { try { localStorage.setItem(KEY, JSON.stringify(db)); } catch { /* storage full or blocked */ } };
   if (now) return w();
   clearTimeout(timer); timer = setTimeout(w, 300);
 }
-export function resetDemo() { try { localStorage.removeItem(KEY); } catch { /* ignore */ } location.reload(); }
+// do not lose the last change when the tab is closed or reloaded straight away
+if (typeof window !== 'undefined') window.addEventListener('pagehide', () => { if (timer) { clearTimeout(timer); w(); } });
+export function resetDemo() { clearTimeout(timer); timer = null; try { localStorage.removeItem(KEY); } catch { /* ignore */ } location.reload(); }

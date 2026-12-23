@@ -6,7 +6,7 @@ import { createGlobe } from '../three/globe.js';
 
 export default async function network({ root, nav }) {
   const net = await api('/network'); let cur = null; let tab = 'galaxy';
-  root.innerHTML = `${pageHead('Alumni Universe', 'An interactive view of everyone in your community. Stars are people, clusters are departments, glowing lines are mentoring, guidance and shared groups.', `<div class="tabs"><button class="tab on" data-t="galaxy">${icon('spark', 16)} Alumni Galaxy</button><button class="tab" data-t="globe">${icon('globe', 16)} Global network</button></div>`)}
+  root.innerHTML = `${pageHead('Network map', 'Everyone in your college. Each light is a person, each cluster a department, and the lines are mentoring, guidance and shared groups.', `<div class="tabs"><button class="tab on" data-t="galaxy">${icon('spark', 16)} People</button><button class="tab" data-t="globe">${icon('globe', 16)} World</button></div>`)}
   <div class="stage" id="st" style="height:min(680px,72vh)"></div><div class="row wrap" style="margin-top:14px" id="chips"></div>`;
   const show = (t) => {
     cur?.(); cur = null; tab = t; $$('[data-t]', root).forEach((b) => b.classList.toggle('on', b.dataset.t === t)); const st = $('#st'); $$('canvas,.node-tip,.legend', st).forEach((e) => e.remove());

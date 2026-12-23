@@ -12,7 +12,7 @@ export default async function blog({ root, state }) {
   <div class="row wrap between" style="margin-bottom:12px"><div class="tabs" id="instabs"><button class="tab on" data-tab="blogs">Alumni blogs</button><button class="tab" data-tab="news">Live news</button><button class="tab" data-tab="saved">Saved</button>${canWrite ? '<button class="tab" data-tab="mine">My posts</button>' : ''}</div>
   <div class="row" id="instools"><div class="search"><span>${icon('search', 18)}</span><input id="sq" placeholder="Search posts..." aria-label="Search posts" /></div><select id="so" style="width:auto" aria-label="Sort"><option value="new">Newest</option><option value="top">Most read</option></select></div></div>
   <div class="tabs" id="instp" style="margin-bottom:16px;flex-wrap:wrap">${['all', ...Object.keys(TOPIC_LABEL)].map((t) => `<button class="tab ${t === 'all' ? 'on' : ''}" data-t="${t}">${t === 'all' ? 'All topics' : TOPIC_LABEL[t]}</button>`).join('')}</div>
-  <div class="grid" style="grid-template-columns:minmax(0,1fr) 300px;gap:20px;align-items:start" id="inswrap"><div id="insmain"></div><aside id="insaside" class="col"></aside></div>`;
+  <div class="grid" data-split style="--cols:minmax(0,1fr) 300px;gap:20px;align-items:start" id="inswrap"><div id="insmain"></div><aside id="insaside" class="col"></aside></div>`;
   const main = $('#insmain');
 
   const card = (p) => `<article class="card hover" data-p="${esc(p.id)}" style="margin-bottom:14px;cursor:pointer" tabindex="0" role="button" aria-label="Read ${esc(p.title)}">

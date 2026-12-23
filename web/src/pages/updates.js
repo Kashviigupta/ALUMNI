@@ -1,0 +1,11 @@
+import { api } from '../api.js';
+import { esc, $, $$, timeAgo, emptyState, icon } from '../ui.js';
+import { pageHead } from './_shared.js';
+import { para } from './_net.js';
+const IC = { intro: 'users', mentoring: 'spark', message: 'msg', announcement: 'star', opportunity: 'brief', event: 'cal', account: 'shield' };
+export default async function updates({ root, params, nav }) {
+  if (params[0] === 'announcements') { const l = await api('/announcements'); root.innerHTML = `${pageHead('Announcements', 'News from your Alumni Cell, newest first.')}<div class="col narrow">${l.length ? l.map((a) => `<article class="card"><h3>${esc(a.title)}</h3><div class="xs dim" style="margin-bottom:8px">${new Date(a.at).toLocaleDateString('en', { day: 'numeric', month: 'long', year: 'numeric' })}${a.views !== undefined ? `, seen by ${a.views}${a.sentTo ? ` of ${a.sentTo}` : ''}` : ''}</div><div class="prose">${para(a.body)}</div></article>`).join('') : emptyState('No announcements yet')}</div>`; return; }
+  const d = await api('/notifications'); root.innerHTML = `${pageHead('Notifications', '', d.unread ? '<button class="btn" id="rd">Mark all as read</button>' : '')}<div class="card narrow">${d.items.length ? d.items.map((n) => `<button class="list-item note ${n.read ? '' : 'new'}" data-n="${esc(n.id)}" data-l="${esc(n.link)}"><span class="icon-btn">${icon(IC[n.kind] || 'star', 18)}</span><span class="grow"><b>${esc(n.title)}</b><span class="sm muted">${esc(n.body)}</span><span class="xs dim">${timeAgo(n.at)}</span></span>${n.read ? '' : '<span class="sr">Unread</span>'}</button>`).join('') : emptyState('You are up to date', 'Requests, replies and reminders appear here.')}</div><p class="sm muted" style="margin-top:12px">Choose what you hear about in <a class="link" href="#/app/settings">Settings</a>.</p>`;
+  $('#rd')?.addEventListener('click', async () => { await api('/notifications/read', { method: 'POST', body: {} }); window.dispatchEvent(new Event('refresh-badges')); updates({ root, params, nav }); });
+  $$('[data-n]', root).forEach((b) => b.addEventListener('click', async () => { await api('/notifications/read', { method: 'POST', body: { id: b.dataset.n } }).catch(() => {}); window.dispatchEvent(new Event('refresh-badges')); nav(b.dataset.l); }));
+}

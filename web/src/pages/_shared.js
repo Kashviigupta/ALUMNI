@@ -7,7 +7,7 @@ export const verifiedMark = (u) => (u.verified ? `<span class="verified" title="
 export const pageHead = (title, sub, right = '') => `<div class="page-head row between wrap"><div><h2>${title}</h2>${sub ? `<p>${sub}</p>` : ''}</div>${right}</div>`;
 
 export function personCard(u, { actions = '', extra = '' } = {}) {
-  return `<div class="card hover tilt shine" data-id="${esc(u.id)}"><div class="person">${avatar(u, 52)}<div class="grow"><div class="nm"><a href="#/app/directory/${esc(u.id)}">${esc(u.name)}</a> ${verifiedMark(u)}</div><div class="rl">${esc(u.title || '')}${u.company ? ` at ${esc(u.company)}` : ''}</div><div class="xs dim">${u.batch ? `'${String(u.batch).slice(2)} - ` : ''}${esc(u.branch || '')} - ${esc(u.city || '')}</div></div>${u.score !== undefined ? score(u.score) : ''}</div>${extra}${actions ? `<div class="row wrap" style="margin-top:14px">${actions}</div>` : ''}</div>`;
+  return `<div class="card hover tilt shine" data-id="${esc(u.id)}"><div class="person">${avatar(u, 52)}<div class="grow"><div class="nm"><a href="#/app/${u.role && u.role !== 'alumni' ? 'people' : 'directory'}/${esc(u.id)}">${esc(u.name)}</a> ${verifiedMark(u)}</div><div class="rl">${esc(u.title || '')}${u.company ? ` at ${esc(u.company)}` : ''}</div><div class="xs dim">${u.batch ? `'${String(u.batch).slice(2)} - ` : ''}${esc(u.branch || '')} - ${esc(u.city || '')}</div></div>${u.score !== undefined ? score(u.score) : ''}</div>${extra}${actions ? `<div class="row wrap" style="margin-top:14px">${actions}</div>` : ''}</div>`;
 }
 
 // Request a mentor / resume review / micro-call, with an AI-drafted first message
@@ -25,7 +25,7 @@ export function openRequestModal(a, { kind = 'mentor', onDone } = {}) {
   });
 }
 
-export const statusChip = (s) => `<span class="chip ${{ pending: 'warn', accepted: 'good', completed: 'good', declined: 'bad', applied: '', referred: 'brand', interview: 'brand', offer: 'good', rejected: 'bad', open: 'good', closed: '', published: 'good', draft: 'warn', 'guide approved': 'brand', 'college verified': 'brand' }[s] || ''}">${esc(s)}</span>`;
+export const statusChip = (s) => `<span class="chip ${{ pending: 'warn', accepted: 'good', completed: 'good', declined: 'bad', applied: '', referred: 'brand', interview: 'brand', offer: 'good', rejected: 'bad', open: 'good', closed: '', published: 'good', draft: 'warn', 'guide approved': 'brand', 'college verified': 'brand', cancelled: '', sent: 'warn', disputed: 'bad' }[s] || ''}">${esc(s)}</span>`;
 export { badgeChips, esc, timeAgo, fmtDate, fmtTime };
 
 // LinkedIn / phone / resume block shown on profiles. `viewer` decides whether the resume is visible.

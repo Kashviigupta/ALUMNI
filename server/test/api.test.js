@@ -88,8 +88,9 @@ test('registration: college email enforced for students, alumni start unverified
   assert.equal((await call('/auth/register', { method: 'POST', body: { instSlug: 'aurora', role: 'student', name: 'Test Kid', email: 'kid@gmail.com', password: 'longenough1' } })).status, 422);
   const ok = await call('/auth/register', { method: 'POST', body: { instSlug: 'aurora', role: 'alumni', name: 'New Alum', email: 'new.alum@gmail.com', password: 'longenough1', batch: 2019 } });
   assert.equal(ok.status, 201); assert.equal(ok.body.pendingVerification, true);
-  const admin = await login('admin@aurora.edu'); const q = (await call('/admin/verification', { token: admin })).body; assert.ok(q.some((u) => u.name === 'New Alum'));
-  const dir = (await call('/directory?q=New%20Alum', { token: ok.body.token })).body; assert.equal(dir.total, 0); // not listed until verified
+  const admin = await login('admin@aurora.edu'); const q = (await call('/admin/verification', { token: admin })).body.pending; assert.ok(q.some((u) => u.name === 'New Alum'));
+  assert.equal((await call('/directory', { token: ok.body.token })).status, 403); // cannot browse until verified
+  const dir = (await call('/directory?q=New%20Alum', { token: await login('student@aurora.edu') })).body; assert.equal(dir.total, 0); // and is not listed either
 });
 
 test('assistant answers only from alumni posts and cites sources; declines otherwise', async () => {

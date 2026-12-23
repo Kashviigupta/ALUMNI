@@ -40,3 +40,17 @@ export function verifyToken(token) {
   if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return null;
   try { const p = JSON.parse(Buffer.from(body, 'base64url').toString()); return p.exp > Date.now() / 1000 ? p : null; } catch { return null; }
 }
+
+export const sha256 = (s) => crypto.createHash('sha256').update(String(s)).digest('hex');
+export const randomToken = () => crypto.randomBytes(24).toString('hex');
+
+// ---------- two-step sign-in (TOTP, RFC 6238) ----------
+const B32 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+export const newTotpSecret = () => [...crypto.randomBytes(32)].map((b) => B32[b & 31]).join('');
+function hotp(secret, counter) {
+  let bits = ''; for (const c of secret) bits += B32.indexOf(c).toString(2).padStart(5, '0');
+  const key = Buffer.from(bits.match(/.{8}/g).map((b) => parseInt(b, 2))); const msg = Buffer.alloc(8); msg.writeBigUInt64BE(BigInt(counter));
+  const h = crypto.createHmac('sha1', key).update(msg).digest(); const o = h[19] & 15; return String((h.readUInt32BE(o) & 0x7fffffff) % 1e6).padStart(6, '0');
+}
+export const totpOk = (secret, code, now = Date.now()) => { const c = Math.floor(now / 30000); return /^\d{6}$/.test(code) && [-1, 0, 1].some((d) => crypto.timingSafeEqual(Buffer.from(hotp(secret, c + d)), Buffer.from(code))); };
+export const totpNow = (secret) => hotp(secret, Math.floor(Date.now() / 30000));

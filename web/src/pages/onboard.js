@@ -1,17 +1,19 @@
 import { api } from '../api.js';
 import { esc, $, $$, icon, logoMark, applyBrand, toast, countUp } from '../ui.js';
 import { afterAuth, brandWipe } from '../main.js';
+import { config } from './_net.js';
+import { LOGO } from './_public.js';
 
-const PALETTES = [['#8b5cf6', '#22d3ee'], ['#f59e0b', '#f43f5e'], ['#10b981', '#3b82f6'], ['#ec4899', '#8b5cf6'], ['#06b6d4', '#6366f1'], ['#ef4444', '#f59e0b']];
+const PALETTES = [['#01d476', '#0a9bf5'], ['#8b5cf6', '#22d3ee'], ['#f59e0b', '#f43f5e'], ['#10b981', '#3b82f6'], ['#ec4899', '#8b5cf6'], ['#06b6d4', '#6366f1'], ['#ef4444', '#f59e0b']];
 
 export default async function onboard({ root, nav }) {
-  const d = { name: '', short: '', tagline: '', city: '', glyph: '', brand: '#8b5cf6', brand2: '#22d3ee', emailDomain: '', adminEmail: '', adminPassword: '', logo: null };
-  let step = 0;
-  root.innerHTML = `<div class="ambient"></div><div class="grain"></div><header class="nav solid"><a class="brand-lockup" href="#/"><span class="orb-logo"></span>Alumniverse</a><a class="btn ghost sm" href="#/">Cancel</a></header>
+  const d = { name: '', short: '', tagline: '', city: '', glyph: '', brand: '#01d476', brand2: '#0a9bf5', emailDomain: '', adminEmail: '', adminPassword: '', logo: null };
+  let step = 0; const cfg = await config();
+  root.innerHTML = `<div class="ambient"></div><div class="grain"></div><header class="nav solid"><a class="brand-lockup" href="#/">${LOGO}</a><a class="btn ghost sm" href="#/">Cancel</a></header>
   <div class="auth-wrap"><div class="grid g2" style="width:min(1060px,100%);gap:28px;align-items:start"><div class="glass auth-card" style="width:100%" id="wiz"></div><div><div class="preview-portal" id="pv"></div><p class="fab-note" style="margin-top:12px;text-align:center">Live preview - this is how your portal will look to alumni.</p></div></div></div>`;
   const preview = () => {
     const inst = { ...d, colors: { brand: d.brand, brand2: d.brand2 }, glyph: d.glyph || (d.short || d.name || 'A')[0] };
-    $('#pv').innerHTML = `<div class="row" style="margin-bottom:18px">${logoMark(inst, 54)}<div><h3 style="font-size:21px">${esc(d.name || 'Your institution')}</h3><div class="muted sm">${esc(d.tagline || 'Your alumni universe')}</div></div></div>
+    $('#pv').innerHTML = `<div class="row" style="margin-bottom:18px">${logoMark(inst, 54)}<div><h3 style="font-size:21px">${esc(d.name || 'Your institution')}</h3><div class="muted sm">${esc(d.tagline || 'Your alumni network')}</div></div></div>
       <div class="grid g3" style="gap:10px;margin-bottom:14px">${[['0', 'Alumni'], ['0', 'Students'], ['0', 'Mentors']].map(([n, t]) => `<div class="card" style="padding:12px;text-align:center"><b style="font-size:20px">${n}</b><div class="xs muted">${t}</div></div>`).join('')}</div>
       <div class="row wrap"><span class="btn primary sm">Find a mentor</span><span class="btn sm">Ask an Alum</span><span class="chip brand">${esc(d.city || 'Your city')}</span></div>
       <div class="meter" style="margin-top:18px"><i style="width:64%"></i></div><div class="xs muted" style="margin-top:6px">Community setup 64%</div>`;
@@ -23,7 +25,7 @@ export default async function onboard({ root, nav }) {
       w.innerHTML = `${bar}<h2 style="font-size:26px;margin-bottom:6px">Tell us about your institution</h2><p class="muted sm" style="margin-bottom:18px">This becomes the name and identity of your alumni portal.</p><form class="col" id="f0" novalidate>
         <label class="f">Institution name<input name="name" required maxlength="80" value="${esc(d.name)}" placeholder="e.g. Riverbend Institute of Technology" /></label>
         <div class="grid g2"><label class="f">Short name<input name="short" maxlength="24" value="${esc(d.short)}" placeholder="Riverbend" /></label><label class="f">City<input name="city" maxlength="40" value="${esc(d.city)}" placeholder="Pune" /></label></div>
-        <label class="f">Tagline<input name="tagline" maxlength="90" value="${esc(d.tagline)}" placeholder="Where curiosity meets the cosmos" /></label>
+        <label class="f">Tagline<input name="tagline" maxlength="90" value="${esc(d.tagline)}" placeholder="One line about your college" /></label>
         <label class="f">College email domain<input name="emailDomain" required value="${esc(d.emailDomain)}" placeholder="riverbend.edu" /></label>
         <div class="field-err" id="e0" role="alert"></div><button class="btn primary lg" type="submit">Continue ${icon('arrow', 18)}</button></form>`;
       $('#f0').addEventListener('input', (e) => { d[e.target.name] = e.target.value; preview(); });
@@ -41,7 +43,7 @@ export default async function onboard({ root, nav }) {
       $('#back').onclick = () => { step = 0; draw(); }; $('#next').onclick = () => { step = 2; draw(); };
     } else {
       w.innerHTML = `${bar}<h2 style="font-size:26px;margin-bottom:6px">Create the administrator</h2><p class="muted sm" style="margin-bottom:18px">The Alumni Cell account verifies alumni, moderates content and runs events.</p><form class="col" id="f2" novalidate>
-        <label class="f">Admin email<input name="adminEmail" type="email" required autocomplete="email" value="${esc(d.adminEmail)}" /></label>
+        ${cfg.demo ? '' : `<label class="f">Onboarding code<input name="code" required value="${esc(d.code || '')}" /></label>`}<label class="f">Admin email<input name="adminEmail" type="email" required autocomplete="email" value="${esc(d.adminEmail)}" /></label>
         <label class="f">Password (8+ characters)<input name="adminPassword" type="password" minlength="8" required autocomplete="new-password" /></label>
         <div class="field-err" id="e2" role="alert"></div><div class="row"><button class="btn" type="button" id="back">Back</button><button class="btn primary grow" type="submit">Launch my community ${icon('rocket', 18)}</button></div></form>`;
       $('#f2').addEventListener('input', (e) => { d[e.target.name] = e.target.value; });

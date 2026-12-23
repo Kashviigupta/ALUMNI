@@ -4,7 +4,9 @@ export const $ = (sel, root = document) => root.querySelector(sel);
 export const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
 
 export const initials = (n) => String(n || '?').replace(/^Dr\.\s*/, '').split(/\s+/).slice(0, 2).map((w) => w[0]).join('').toUpperCase();
-export const avatar = (u, size = 40) => `<span class="avatar" style="--s:${size}px;--h:${u?.avatarHue ?? 260}" aria-hidden="true">${esc(initials(u?.name))}</span>`;
+// In the browser-only demo there is no server to load photos from, so the demo store supplies them.
+const photoSrc = (k) => (import.meta.env.VITE_STATIC ? globalThis.demoPhoto?.(k) || '' : `/api/photos/${encodeURIComponent(k)}`);
+export const avatar = (u, size = 40) => u?.photo ? `<img class="avatar" style="--s:${size}px" src="${photoSrc(u.photo)}" alt="" loading="lazy" />` : `<span class="avatar" style="--s:${size}px;--h:${u?.avatarHue ?? 260}" aria-hidden="true">${esc(initials(u?.name))}</span>`;
 
 export const timeAgo = (t) => {
   const d = Date.now() - t; const m = Math.floor(d / 60000);
@@ -21,14 +23,16 @@ export function toast(msg, kind = 'ok') {
   setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 300); }, 3800);
 }
 
+const open = new Set();
+export const closeModals = () => [...open].forEach((f) => f());
 export function modal(html, { title = '', wide = false } = {}) {
   const prev = document.activeElement;
   const wrap = document.createElement('div'); wrap.className = 'modal-wrap';
   wrap.innerHTML = `<div class="modal glass ${wide ? 'wide' : ''}" role="dialog" aria-modal="true" aria-label="${esc(title)}"><button class="icon-btn modal-x" aria-label="Close">&times;</button>${html}</div>`;
   document.body.append(wrap); document.body.classList.add('noscroll');
-  const close = () => { wrap.remove(); document.body.classList.remove('noscroll'); prev?.focus?.(); document.removeEventListener('keydown', onKey); };
+  const close = () => { wrap.remove(); document.body.classList.remove('noscroll'); prev?.focus?.(); document.removeEventListener('keydown', onKey); open.delete(close); };
   const onKey = (e) => { if (e.key === 'Escape') close(); };
-  document.addEventListener('keydown', onKey);
+  document.addEventListener('keydown', onKey); open.add(close);
   wrap.addEventListener('mousedown', (e) => { if (e.target === wrap) close(); });
   $('.modal-x', wrap).addEventListener('click', close);
   const first = $('input,textarea,select,button:not(.modal-x)', wrap); first?.focus();
@@ -36,6 +40,14 @@ export function modal(html, { title = '', wide = false } = {}) {
 }
 
 export const icons = {
+  send: '<path d="M4 11.5L20 4l-6 16-3-7zM11 13l9-9"/>',
+  trend: '<path d="M4 17l5.5-6 4 3.5L20 7M15 7h5v5"/>',
+  pulse: '<path d="M3 12h4l3-8 4 16 3-8h4"/>',
+  clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3.5 2"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  dots: '<circle cx="6" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="18" cy="12" r="1"/>',
+  bell: '<path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15zM10 20.5a2 2 0 0 0 4 0"/>',
+  book: '<path d="M4 5.5C6 4 9 4 12 6c3-2 6-2 8-.5V19c-2-1.5-5-1.5-8 .5-3-2-6-2-8-.5zM12 6v13"/>',
   home: '<path d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
   users: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14a6.5 6.5 0 0 1 3.5 6"/>',
   spark: '<path d="M12 3l2.2 6.3L21 12l-6.8 2.7L12 21l-2.2-6.3L3 12l6.8-2.7z"/>',
@@ -63,11 +75,15 @@ export const icon = (n, s = 20) => `<svg class="ic" width="${s}" height="${s}" v
 // Apply an institution's brand to the whole UI (colors cascade through CSS variables).
 export function applyBrand(inst) {
   const r = document.documentElement.style;
-  const brand = inst?.colors?.brand || '#8b5cf6'; const b2 = inst?.colors?.brand2 || '#22d3ee';
+  const brand = inst?.colors?.brand || '#01d476'; const b2 = inst?.colors?.brand2 || '#0a9bf5';
   r.setProperty('--brand', brand); r.setProperty('--brand-2', b2);
   r.setProperty('--brand-rgb', hexToRgb(brand).join(',')); r.setProperty('--brand2-rgb', hexToRgb(b2).join(','));
+  const c = hexToRgb(brand); const towards = (to, bg, min) => { let x = c; for (let k = 0; k < 40 && contrast(x, bg) < min; k++) x = x.map((v) => Math.round(v + (to - v) * 0.06)); return `rgb(${x.join(',')})`; };
+  r.setProperty('--brand-ink', towards(0, [241, 241, 244], 5)); r.setProperty('--brand-lt', towards(255, [33, 33, 33], 5)); r.setProperty('--on-brand', contrast(c, [255, 255, 255]) >= 4.5 ? '#fff' : '#0c1712');
   window.dispatchEvent(new CustomEvent('brandchange', { detail: { brand, b2 } }));
 }
+const lum = (c) => c.map((v) => { const x = v / 255; return x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; }).reduce((s, v, i) => s + v * [0.2126, 0.7152, 0.0722][i], 0);
+const contrast = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m); return (x + 0.05) / (y + 0.05); };
 export function hexToRgb(h) { const n = parseInt(h.slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; }
 
 export const logoMark = (inst, size = 36) => inst?.logo
