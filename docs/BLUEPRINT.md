@@ -44,6 +44,7 @@ Every section of the ALUMNI ONE blueprint, and where it lives in the site.
 |---|---|---|
 | 7.1 Startups, founders, pitches, introductions | Yes | Discovery only. No investments are handled |
 | 7.2 Membership card, offers, redemption codes | Yes | Privilege Club. The college approves every offer |
+| Extra: Alumni Passport | Yes | Profile menu > Alumni Passport. Verified identity with a QR code, earned stamps, journey, private by default. Hosts check people in from Insights > Events |
 | 7.3 Problem statements, research, challenges, proposals | Yes | Innovation Exchange |
 | 7.4 City communities, relocation advice, local contacts | Yes | Global Concierge |
 | 7.5 Quotes, milestones, reviews, disputes | Yes | Requirements |

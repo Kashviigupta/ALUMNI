@@ -7,6 +7,7 @@ import { exportFeedRoutes, exportAdminRoutes } from './exports.js';
 import { corePublicRoutes, coreRoutes, verifiedGate, hasRole, hide, canSee, connected, isBlocked, notify, track, token, removeUser, sendVerifyEmail, lockedOut, noteFail, clearFails, seesAnn, demoMode, onboardCode, nid } from './core.js';
 import { hubRoutes } from './hub.js';
 import { homeRoutes } from './home.js';
+import { passportPublicRoutes, passportRoutes } from './passport.js';
 import { devPublicRoutes, devAdminRoutes } from './devapi.js';
 import { emitWebhook } from './webhooks.js';
 import { mailReady } from './mail.js';
@@ -90,6 +91,7 @@ function impactFor(iid) {
 
 // ================= PUBLIC =================
 corePublicRoutes(router, { limiter });
+passportPublicRoutes(router, { limiter });
 devPublicRoutes(router, { limiter });
 router.get('/institutions', (req, res) => res.json(db.institutions.map(instSummary)));
 
@@ -216,6 +218,7 @@ router.use(auth); // everything below needs a session
 router.use(verifiedGate); // unverified people can only finish setting up their account
 coreRoutes(router, { role, card, publicUser, limiter, audit, byId, similarityScore });
 homeRoutes(router, { card });
+passportRoutes(router, { card, limiter });
 hubRoutes(router, { role, card, limiter, audit });
 devAdminRoutes(router, { role, audit });
 
@@ -245,7 +248,7 @@ router.get('/me/export', (req, res) => {
   const id = req.user.id;
   res.setHeader('Content-Disposition', 'attachment; filename="my-alumni-one-data.json"');
   const own = (k, f = 'userId') => db[k].filter((x) => x[f] === id);
-  res.json({ profile: { ...req.user, passwordHash: undefined, mfa: undefined, mfaPending: undefined, tokenVersion: undefined }, introductions: db.intros.filter((x) => x.fromId === id || x.toId === id), posts: own('posts', 'authorId'), listings: own('items', 'ownerId'), responses: own('responses'), reviews: own('reviews'), courses: own('enrolments'), applications: own('applications'), notifications: own('notifications'), activity: own('activity'), todos: own('todos'), photo: own('photos'), feedback: own('feedback'), consentHistory: own('history'), blocked: own('blocks', 'by'), resume: db.resumes?.[id], mentorships: db.mentorships.filter((m) => m.studentId === id || m.alumniId === id), messages: db.messages.filter((m) => m.from === id || m.to === id), questions: db.questions.filter((q) => q.authorId === id) });
+  res.json({ profile: { ...req.user, passwordHash: undefined, mfa: undefined, mfaPending: undefined, tokenVersion: undefined }, introductions: db.intros.filter((x) => x.fromId === id || x.toId === id), posts: own('posts', 'authorId'), listings: own('items', 'ownerId'), responses: own('responses'), reviews: own('reviews'), courses: own('enrolments'), applications: own('applications'), notifications: own('notifications'), activity: own('activity'), todos: own('todos'), events: own('rsvps'), photo: own('photos'), feedback: own('feedback'), consentHistory: own('history'), blocked: own('blocks', 'by'), resume: db.resumes?.[id], mentorships: db.mentorships.filter((m) => m.studentId === id || m.alumniId === id), messages: db.messages.filter((m) => m.from === id || m.to === id), questions: db.questions.filter((q) => q.authorId === id) });
 });
 router.delete('/me', (req, res) => {
   const u = req.user; if (u.demo || hasRole(u, 'admin')) return bad(res, 403, 'Demo and admin accounts cannot be deleted here.');
@@ -519,6 +522,8 @@ router.post('/events', role('admin', 'alumni', 'faculty'), (req, res) => {
 router.post('/events/:id/rsvp', (req, res) => {
   const e = byId('events', req.params.id); if (!e || e.instId !== req.user.instId) return bad(res, 404, 'Event not found.');
   const i = db.rsvps.findIndex((r) => r.eventId === e.id && r.userId === req.user.id);
+  if (e.start < Date.now() - 3 * 3600000) return bad(res, 409, 'This event is over.');
+  if (i >= 0 && db.rsvps[i].attended) return bad(res, 409, 'You are already checked in.');
   if (i >= 0) db.rsvps.splice(i, 1);
   else { if (db.rsvps.filter((r) => r.eventId === e.id).length >= e.capacity) return bad(res, 409, 'This event is full.'); db.rsvps.push({ eventId: e.id, userId: req.user.id, at: Date.now() }); if (req.user.role === 'alumni') req.user.points += 5; }
   save(); res.json({ rsvp: i < 0, going: db.rsvps.filter((r) => r.eventId === e.id).length });

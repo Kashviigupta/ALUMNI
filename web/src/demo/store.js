@@ -1,7 +1,8 @@
 // Static-demo store: seeded in the browser, saved to localStorage so a reload keeps your changes.
 import { seedDatabase } from '../../../server/seed.js';
 import { ensureShape } from '../../../server/shape.js';
-const KEY = 'alumni_one_demo_db_v3';
+const KEY = 'alumni_one_demo_db_v4';
+try { localStorage.removeItem('alumni_one_demo_db_v3'); } catch { /* storage blocked */ } // older sample data
 export let db;
 let timer;
 globalThis.demoPhoto = (k) => { const p = db?.photos.find((x) => x.id === k); return p ? `data:image/jpeg;base64,${p.data}` : ''; };
